@@ -1,0 +1,22 @@
+# 환경 변수 및 비밀 키 파일 (절대 GitHub에 올리지 않기!)
+.env
+.env.*
+*.pem
+*.key
+serviceAccountKey.json
+firebase-adminsdk-*.json
+
+# 패키지 및 빌드 결과물
+node_modules/
+dist/
+build/
+
+# 운영체제 및 에디터 임시 파일
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# 로그 파일
+*.log
