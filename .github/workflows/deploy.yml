@@ -50,17 +50,43 @@ jobs:
         # 공식 GitHub Pages 환경 설정 도구(v5) 사용
         uses: actions/configure-pages@v5
 
-      # 3단계: 배포 전용 폴더(_site)를 만들고 Index.html을 기본 주소용 소문자 index.html로 복사합니다.
-      # (Google Apps Script용 원본 파일명 Index.html은 그대로 유지하면서, 기본 주소와 /Index.html 둘 다 열리게 합니다.)
+      # 3단계: 배포 전용 폴더(_site)를 만들고, GitHub Pages용 독립 실행(local) 모드로 변환합니다.
+      # (원본 Index.html은 구글 Apps Script용 그대로 보존하고, 배포되는 복사본에만 적용합니다.)
       - name: Prepare static site files
-        # 우분투 서버에서 순서대로 실행할 명령어
+        # 우분투 서버에서 Node.js로 안전하게 배포용 HTML을 생성합니다.
         run: |
           # _site라는 임시 배포 폴더를 만듭니다.
           mkdir -p _site
-          # 기본 주소(/)에서 자동 인식되는 소문자 index.html로 복사합니다.
-          cp Index.html _site/index.html
-          # 기존 /Index.html 주소로 접속해도 열리도록 대문자 파일도 함께 복사합니다.
-          cp Index.html _site/Index.html
+          # 원본 Index.html을 읽어 독립 실행 모드(local)로 바꾼 뒤 _site 폴더에 저장합니다.
+          node << 'EOF'
+          const fs = require("fs");
+          // 원본 Index.html 파일을 UTF-8 한글 인코딩으로 읽습니다.
+          const src = fs.readFileSync("Index.html", "utf8");
+          // 구글 시트 없이 브라우저 단독으로 작동하도록 기본 데이터를 준비합니다.
+          const localConfig = {
+            id: "웹 단독 모드",
+            verified: false,
+            year: 2026,
+            term: 2,
+            plans: [],
+            date: "",
+            applied: "",
+          };
+          // 1) 실행 모드를 "school"에서 "local"로 바꿉니다. (google.script.run 호출 방지)
+          // 2) localData에 위 기본 데이터를 넣습니다.
+          // 3) 일반 웹에서는 쓰지 않는 관리자 전용 코드 블록(/*ADMIN_BEGIN*/ ~ /*ADMIN_END*/)을 제거합니다.
+          const out = src
+            .replace('const runtime = "school";', 'const runtime = "local";')
+            .replace("const localData = null;", "const localData = " + JSON.stringify(localConfig) + ";")
+            .replace(/\/\*ADMIN_BEGIN\*\/[\s\S]*?\/\*ADMIN_END\*\//g, "");
+          // 변환이 제대로 적용되지 않았으면 오류를 내어 잘못된 배포를 막습니다.
+          if (!out.includes('const runtime = "local";') || out.includes("const localData = null;")) {
+            throw new Error("독립 실행 모드 변환에 실패했습니다.");
+          }
+          // 기본 주소(/)용 소문자 index.html과 기존 /Index.html 주소용 파일을 모두 저장합니다.
+          fs.writeFileSync("_site/index.html", out, "utf8");
+          fs.writeFileSync("_site/Index.html", out, "utf8");
+          EOF
           # GitHub Pages의 자동 변환(Jekyll)을 꺼서 HTML 파일이 그대로 열리게 합니다.
           touch _site/.nojekyll
 
